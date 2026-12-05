@@ -75,7 +75,7 @@ curl -X POST https://<your-domain>/agentmemory/smart-search \
 
 **Custom domain.** Set `AGENTMEMORY_PUBLIC_URL` to `https://memory.example.com` so the viewer can call the API from that address.
 
-**Resources.** On Railway it idles at about 0.3 GB of RAM with the default keyless search, which fits the 0.5 GB Free plan limit. On-device embeddings need more; give the service 1 GB if you turn them on.
+**Resources.** On Railway, with the default keyless search, it used about 0.35–0.45 GB of RAM while holding 800 memories and answering parallel searches, so it fits the 0.5 GB Free plan limit. With on-device embeddings it used about 0.42 GB; give the service 1 GB if you turn them on, for headroom.
 
 Notes and limits:
 

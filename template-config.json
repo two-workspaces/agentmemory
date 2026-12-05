@@ -30,7 +30,7 @@
         "EMBEDDING_PROVIDER": {
           "defaultValue": "",
           "isOptional": true,
-          "description": "Optional: local (on-device, needs ~1 GB), openai, gemini, voyage, cohere, openrouter. Empty = BM25 keyword search, no key needed."
+          "description": "Optional: local (on-device; 1 GB recommended), openai, gemini, voyage, cohere, openrouter. Empty = BM25 keyword search, no key needed."
         },
         "OPENAI_API_KEY": {
           "defaultValue": "",
