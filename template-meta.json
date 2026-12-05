@@ -4,5 +4,6 @@
   "description": "Shared memory server for Claude Code, Codex, Cursor and MCP agents",
   "category": "AI/ML",
   "image": "https://raw.githubusercontent.com/two-workspaces/agentmemory/main/icon.png",
-  "id": "061995c9-144d-46bc-b42a-fd172f404ca3"
+  "id": "061995c9-144d-46bc-b42a-fd172f404ca3",
+  "published": true
 }
