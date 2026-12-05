@@ -1,0 +1,70 @@
+#!/bin/bash
+# Railway start for agentmemory: checks the settings, points the viewer and CORS at the public
+# address, then runs upstream's entrypoint (iii engine + state, http and agentmemory workers)
+# with Caddy in front on $PORT.
+set -uo pipefail
+
+export PORT="${PORT:-8080}"
+# Caddy keeps its state under XDG dirs, which default to $HOME (/data/home, on the volume).
+export XDG_DATA_HOME=/tmp/caddy/data XDG_CONFIG_HOME=/tmp/caddy/config
+log() { echo "railway-start: $*"; }
+
+# Anything that would crash-loop or run unprotected gets this page instead: the deploy stays
+# up and the owner can read why. Nothing on the volume is touched.
+notice() {
+	local title=$1 body=$2
+	log "$title. $body" | sed 's/<[^>]*>//g'
+	mkdir -p /tmp/notice
+	cat >/tmp/notice/index.html <<PAGE
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>agentmemory: ${title}</title>
+<body style="font:16px/1.5 system-ui,sans-serif;max-width:40em;margin:4em auto;padding:0 1em">
+<h1>${title}</h1>
+<p>${body}</p>
+<p>agentmemory was not started, and the data on the volume is untouched.</p>
+</body>
+PAGE
+	exec caddy run --config /etc/caddy/notice.Caddyfile --adapter caddyfile
+}
+
+case "$PORT" in
+'' | *[!0-9]*) export PORT=8080
+	notice "PORT is not a number" "Set the service variable <b>PORT</b> back to <code>8080</code> and redeploy." ;;
+3111 | 3113 | 49134) export PORT=8080
+	notice "PORT is taken" "PORT is set to a port agentmemory itself uses inside the container. Set the service variable <b>PORT</b> back to <code>8080</code> and redeploy." ;;
+esac
+
+# The secret is the only lock: the REST API, the MCP tools and the viewer all check it.
+secret="${AGENTMEMORY_SECRET:-}"
+if [ ${#secret} -lt 32 ] || ! [[ "$secret" =~ ^[A-Za-z0-9._~-]+$ ]]; then
+	notice "Set AGENTMEMORY_SECRET" "The service variable <b>AGENTMEMORY_SECRET</b> is empty, shorter than 32 characters, or has characters other than letters, digits and <code>. _ ~ -</code>. It is the bearer token every client sends; without a strong one anyone who finds this address could read and write your agents' memories. Set it to a long random value (the template generates one) and redeploy."
+fi
+
+# Memories live in /data (a file-backed store). Without a volume they vanish on every redeploy.
+if [ -n "${RAILWAY_ENVIRONMENT:-}" ] && [ "${VOLUME_CHECK:-true}" != "false" ] \
+	&& ! awk '$2 == "/data" { found = 1 } END { exit !found }' /proc/self/mounts; then
+	notice "Attach a volume at /data" "agentmemory keeps every memory under <code>/data</code>, and this service has no volume there, so everything would be lost at the next redeploy. Right-click the service on the Railway canvas, choose <b>Attach volume</b>, set the mount path to <code>/data</code>, and redeploy. (<code>VOLUME_CHECK=false</code> skips this check.)"
+fi
+
+# The address people and agents use. The viewer page calls the API from this origin, so the
+# API's origin checks and CORS must allow it.
+public="${AGENTMEMORY_PUBLIC_URL:-}"
+[ -z "$public" ] && [ -n "${RAILWAY_PUBLIC_DOMAIN:-}" ] && public="https://${RAILWAY_PUBLIC_DOMAIN}"
+public="${public%/}"
+if [ -n "$public" ] && ! [[ "$public" =~ ^https?://[A-Za-z0-9.:-]+$ ]]; then
+	notice "AGENTMEMORY_PUBLIC_URL is not an origin" "The service variable <b>AGENTMEMORY_PUBLIC_URL</b> should look like <code>https://memory.example.com</code>: scheme and host only, no path. Fix it (or delete it to use the Railway domain) and redeploy."
+fi
+loop="http://localhost:3111,http://127.0.0.1:3111,http://localhost:3113,http://127.0.0.1:3113"
+export VIEWER_ALLOWED_ORIGINS="${public:+$public,}http://localhost:3113,http://127.0.0.1:3113"
+export REST_ALLOWED_ORIGINS="${public:+$public,}$loop"
+# The viewer only listens inside the container; Caddy sends it Host localhost:3113.
+export AGENTMEMORY_VIEWER_HOST=127.0.0.1
+export VIEWER_ALLOWED_HOSTS="localhost:3113,127.0.0.1:3113"
+export III_TELEMETRY_ENABLED=false
+
+log "agentmemory at ${public:-the service address}; REST under /agentmemory/, viewer at /"
+/usr/local/bin/agentmemory-entrypoint &
+caddy run --config /etc/caddy/Caddyfile --adapter caddyfile &
+# Either process exiting restarts the container.
+wait -n
+exit 1

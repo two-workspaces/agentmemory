@@ -1,0 +1,47 @@
+{
+	admin off
+	persist_config off
+	auto_https off
+}
+
+# One public port for both of agentmemory's servers: the REST API (127.0.0.1:3111, also what
+# hooks and the MCP shim call) and the viewer page (127.0.0.1:3113). The viewer page itself is
+# static; everything that reads or writes memories needs Authorization: Bearer <secret>.
+:{$PORT} {
+	# Railway's healthcheck: liveness only, no data.
+	handle /agentmemory/livez {
+		reverse_proxy 127.0.0.1:3111
+	}
+
+	# The viewer shell. It asks for AGENTMEMORY_SECRET and sends it as a bearer on every call.
+	@viewer {
+		method GET HEAD
+		path / /viewer /agentmemory/viewer /favicon.svg
+	}
+	handle @viewer {
+		reverse_proxy 127.0.0.1:3113 {
+			header_up Host localhost:3113
+		}
+	}
+
+	@authed expression `{header.Authorization} == "Bearer {$AGENTMEMORY_SECRET}"`
+	handle @authed {
+		# The viewer's live feed (SSE). The viewer only listens on loopback and adds the
+		# server's secret itself, so the gate above is what keeps it private.
+		handle /agentmemory/viewer/events {
+			reverse_proxy 127.0.0.1:3113 {
+				header_up Host localhost:3113
+				flush_interval -1
+			}
+		}
+		handle {
+			reverse_proxy 127.0.0.1:3111
+		}
+	}
+
+	handle {
+		header Content-Type application/json
+		header WWW-Authenticate `Bearer realm="agentmemory"`
+		respond `{"error":"unauthorized: send Authorization: Bearer <AGENTMEMORY_SECRET>"}` 401
+	}
+}

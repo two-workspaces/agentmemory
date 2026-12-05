@@ -1,0 +1,76 @@
+{
+  "services": {
+    "d17a8764-c528-4398-85b4-372879ea8623": {
+      "icon": "https://raw.githubusercontent.com/two-workspaces/agentmemory/main/icon.png",
+      "name": "agentmemory",
+      "build": {
+        "dockerfilePath": "Dockerfile"
+      },
+      "deploy": {
+        "startCommand": null,
+        "healthcheckPath": "/agentmemory/livez",
+        "restartPolicyType": "ON_FAILURE",
+        "restartPolicyMaxRetries": 10
+      },
+      "source": {
+        "repo": "https://github.com/two-workspaces/agentmemory",
+        "rootDirectory": null
+      },
+      "variables": {
+        "AGENTMEMORY_SECRET": {
+          "defaultValue": "${{secret(48)}}",
+          "isOptional": false,
+          "description": "Bearer secret for the REST API, the MCP tools and the viewer: clients send Authorization: Bearer <secret>. Generated; at least 32 letters or digits."
+        },
+        "PORT": {
+          "defaultValue": "8080",
+          "isOptional": false,
+          "description": "Port of the gate behind the Railway domain; leave it at 8080."
+        },
+        "EMBEDDING_PROVIDER": {
+          "defaultValue": "",
+          "isOptional": true,
+          "description": "Optional: local (on-device, needs ~1 GB), openai, gemini, voyage, cohere, openrouter. Empty = BM25 keyword search, no key needed."
+        },
+        "OPENAI_API_KEY": {
+          "defaultValue": "",
+          "isOptional": true,
+          "description": "Optional: OpenAI key for embeddings (EMBEDDING_PROVIDER=openai) or LLM compression."
+        },
+        "ANTHROPIC_API_KEY": {
+          "defaultValue": "",
+          "isOptional": true,
+          "description": "Optional: Anthropic key for LLM compression of observations (with AGENTMEMORY_AUTO_COMPRESS=true)."
+        },
+        "AGENTMEMORY_AUTO_COMPRESS": {
+          "defaultValue": "false",
+          "isOptional": true,
+          "description": "true compresses observations with your LLM provider (costs tokens). Needs a provider key."
+        },
+        "AGENTMEMORY_PUBLIC_URL": {
+          "defaultValue": "",
+          "isOptional": true,
+          "description": "Optional: your custom domain, e.g. https://memory.example.com. Empty uses the Railway domain."
+        },
+        "RAILWAY_HEALTHCHECK_TIMEOUT_SEC": {
+          "defaultValue": "600",
+          "isOptional": false,
+          "description": "The first boot downloads agentmemory's state and HTTP workers; this gives it time."
+        }
+      },
+      "networking": {
+        "serviceDomains": {
+          "<hasDomain>:8080": {
+            "port": 8080
+          }
+        },
+        "tcpProxies": {}
+      },
+      "volumeMounts": {
+        "079f2dc7-ecf5-41cf-8914-7ab6c7279a43": {
+          "mountPath": "/data"
+        }
+      }
+    }
+  }
+}

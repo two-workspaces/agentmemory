@@ -1,0 +1,23 @@
+{
+	admin off
+	persist_config off
+	auto_https off
+}
+
+# Served instead of agentmemory when it can't start safely: the page says why and how to fix
+# it. The healthcheck path answers 200 so Railway doesn't restart the service in a loop.
+:{$PORT} {
+	handle /agentmemory/livez {
+		header Content-Type application/json
+		respond `{"status":"notice","detail":"agentmemory is not running; open the service's URL to see why"}` 200
+	}
+	handle /agentmemory/* {
+		header Content-Type application/json
+		respond `{"error":"agentmemory is not running; open the service's URL to see why"}` 503
+	}
+	handle {
+		root * /tmp/notice
+		rewrite * /index.html
+		file_server
+	}
+}
