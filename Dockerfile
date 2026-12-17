@@ -5,7 +5,7 @@
 FROM caddy:2.11.9 AS caddy
 
 # upgrade: github rohitg00/agentmemory
-FROM ghumarerohit/agentmemory:0.9.34
+FROM ghumarerohit/agentmemory:0.9.37
 COPY --from=caddy /usr/bin/caddy /usr/local/bin/caddy
 COPY Caddyfile notice.Caddyfile /etc/caddy/
 COPY --chmod=0755 railway-start /usr/local/bin/railway-start
